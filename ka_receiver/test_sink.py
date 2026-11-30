@@ -1,4 +1,7 @@
-"""Local-only durable endpoint for the provisional Ka video upload protocol."""
+"""Durable test endpoint for the provisional Ka video upload protocol.
+
+Binds to 127.0.0.1 by default; pass --host to accept uploads from another server.
+"""
 
 import argparse
 import hashlib
@@ -16,7 +19,8 @@ from .transport import CHUNK_SIZE
 from .filenames import original_filename
 
 
-def make_test_sink(output_dir: Path, port: int = 8766, max_bytes: int = 10 * 1024**3) -> HTTPServer:
+def make_test_sink(output_dir: Path, port: int = 8766, max_bytes: int = 10 * 1024**3,
+                   host: str = '127.0.0.1') -> HTTPServer:
     if max_bytes < 1:
         raise ValueError('max_bytes must be positive')
     output_dir = output_dir.resolve()
@@ -132,19 +136,21 @@ def make_test_sink(output_dir: Path, port: int = 8766, max_bytes: int = 10 * 102
         def log_message(self, *_):
             pass
 
-    return HTTPServer(('127.0.0.1', port), Handler)
+    return HTTPServer((host, port), Handler)
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Local HTTP test destination for Ka CCTV files')
+    parser = argparse.ArgumentParser(description='HTTP test destination for Ka CCTV files')
     parser.add_argument('--output-dir', type=Path,
                         default=Path(__file__).resolve().parent.parent / 'data' / 'ka_test_received')
+    parser.add_argument('--host', default='127.0.0.1',
+                        help='Bind address; use 0.0.0.0 or this server IP to receive from another server')
     parser.add_argument('--port', type=int, default=8766)
     parser.add_argument('--max-bytes', type=int, default=10 * 1024**3)
     args = parser.parse_args()
     try:
-        with make_test_sink(args.output_dir, args.port, args.max_bytes) as server:
-            print(f'Ka test endpoint: http://127.0.0.1:{server.server_port}/ka', flush=True)
+        with make_test_sink(args.output_dir, args.port, args.max_bytes, args.host) as server:
+            print(f'Ka test endpoint: http://{args.host}:{server.server_port}/ka', flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
